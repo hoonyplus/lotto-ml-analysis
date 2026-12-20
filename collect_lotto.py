@@ -3,7 +3,8 @@
 
 사용 API: https://www.dhlottery.co.kr/lt645/selectPstLt645InfoNew.do?srchLtEpsd=N
   - 회차 N을 포함해 과거 10회차를 내려준다.
-  - 1254회까지 10회 단위로 페이지네이션 수집 후 1회~최신까지 무결성 검증.
+  - 아직 추첨되지 않은 미래 회차는 빈 목록을 준다 → 1254회부터 위로 탐지해 최신 회차를 자동으로 찾는다.
+  - 최신 회차까지 10회 단위로 페이지네이션 수집 후 1회~최신까지 무결성 검증.
 """
 import json
 import os
@@ -38,9 +39,30 @@ def fetch(epsd):
     raise RuntimeError(f"Failed to fetch epsd up to {epsd}")
 
 
+def discover_latest(floor=1254):
+    """floor 회차부터 위로 탐지해 API가 내려주는 최신 회차를 찾는다."""
+    cursor = floor
+    last = None
+    while True:
+        lst = fetch(cursor)
+        if not lst:
+            break
+        top = max(int(x["ltEpsd"]) for x in lst)
+        last = top
+        cursor = top + 1
+    if last is None:
+        raise RuntimeError(f"API 응답 없음 (from {floor})")
+    return last
+
+
 def main():
     rounds = {}
-    cursor = 1254
+    try:
+        cursor = discover_latest()
+    except Exception as e:  # noqa: BLE001
+        print(f"!! 최신 회차 확인 실패: {e}", file=sys.stderr)
+        sys.exit(1)
+    print(f"Latest round detected: {cursor}", flush=True)
     while cursor >= 1:
         lst = fetch(cursor)
         if not lst:
