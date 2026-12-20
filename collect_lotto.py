@@ -39,17 +39,28 @@ def fetch(epsd):
     raise RuntimeError(f"Failed to fetch epsd up to {epsd}")
 
 
-def discover_latest(floor=1254):
-    """floor 회차부터 위로 탐지해 API가 내려주는 최신 회차를 찾는다."""
+def discover_latest(floor=1254, max_steps=50):
+    """floor 회차부터 위로 탐지해 API가 내려주는 최신 회차를 찾는다.
+
+    - 아직 추첨되지 않은 회차를 조회하면 API가 빈 목록을 준다 → 직전에 확인한 최신 회차 반환.
+    - 응답의 최신 회차(top)가 cursor보다 작으면(오래된 목록 반복 등) 커서가 전진하지 않으므로
+      무한 루프를 막기 위해 중단한다.
+    - 안전 상한(max_steps)을 두어 비정상 응답에서도 유한 횟수 안에 종료한다.
+    """
     cursor = floor
     last = None
-    while True:
+    for _ in range(max_steps):
         lst = fetch(cursor)
         if not lst:
             break
         top = max(int(x["ltEpsd"]) for x in lst)
+        if top < cursor:
+            print(f"  !! discover_latest: no progression (cursor={cursor}, top={top}), stopping", flush=True)
+            break
         last = top
         cursor = top + 1
+    else:
+        print(f"  !! discover_latest: reached max_steps={max_steps} (last={last}), stopping", flush=True)
     if last is None:
         raise RuntimeError(f"API 응답 없음 (from {floor})")
     return last
