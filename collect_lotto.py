@@ -46,6 +46,7 @@ def discover_latest(floor=1254, max_steps=50):
     - 응답의 최신 회차(top)가 cursor보다 작으면(오래된 목록 반복 등) 커서가 전진하지 않으므로
       무한 루프를 막기 위해 중단한다.
     - 안전 상한(max_steps)을 두어 비정상 응답에서도 유한 횟수 안에 종료한다.
+      상한을 소진할 때까지 전진하면 비정상 응답으로 보고 RuntimeError를 발생시킨다.
     """
     cursor = floor
     last = None
@@ -60,7 +61,7 @@ def discover_latest(floor=1254, max_steps=50):
         last = top
         cursor = top + 1
     else:
-        print(f"  !! discover_latest: reached max_steps={max_steps} (last={last}), stopping", flush=True)
+        raise RuntimeError(f"최신 회차 탐지 상한 초과 (max_steps={max_steps}, last={last})")
     if last is None:
         raise RuntimeError(f"API 응답 없음 (from {floor})")
     return last

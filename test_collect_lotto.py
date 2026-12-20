@@ -53,7 +53,7 @@ class DiscoverLatestTest(unittest.TestCase):
                 cl.discover_latest(1254)
 
     def test_max_steps_cap(self):
-        # 계속 전진하는 비정상 응답이어도 max_steps에서 종료한다
+        # 계속 전진하는 비정상 응답이 max_steps를 소진하면 RuntimeError로 실패한다
         calls = []
 
         def fake_fetch(epsd):
@@ -61,8 +61,10 @@ class DiscoverLatestTest(unittest.TestCase):
             return [_row(epsd)]
 
         with mock.patch.object(cl, "fetch", side_effect=fake_fetch):
-            self.assertEqual(cl.discover_latest(1254, max_steps=5), 1258)
+            with self.assertRaises(RuntimeError) as cm:
+                cl.discover_latest(1254, max_steps=5)
         self.assertEqual(len(calls), 5)
+        self.assertIn("max_steps=5", str(cm.exception))
 
 
 if __name__ == "__main__":
